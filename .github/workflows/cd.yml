@@ -1,0 +1,31 @@
+name: CD
+on:
+  push:
+    tags:
+      - 'v*'
+jobs:
+  build-and-push:
+    name: Build and publish Docker image
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+      - name: Get Yandex Cloud IAM token
+        id: iam-token
+        uses: yc-actions/yc-iam-token@v1
+        with:
+          yc-sa-json-credentials: ${{ secrets.YC_SA_JSON_CREDENTIALS }}
+      - name: Login to Yandex Cloud Registry
+        env:
+          IAM_TOKEN: ${{ steps.iam-token.outputs.token }}
+        run: |
+          printf '%s' "$IAM_TOKEN" | docker login \
+            --username iam \
+            --password-stdin \
+            registry.yandexcloud.net
+      - name: Build Docker image
+        run: |
+          docker build -t registry.yandexcloud.net/${{ vars.REGISTRY_ID }}/parcel-tracker:${GITHUB_REF_NAME} .
+      - name: Push Docker image
+        run: |
+          docker push registry.yandexcloud.net/${{ vars.REGISTRY_ID }}/parcel-tracker:${GITHUB_REF_NAME}
